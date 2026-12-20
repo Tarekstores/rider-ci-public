@@ -207,6 +207,10 @@ jobs:
           tail -3 $OUT/install.txt | tee -a $TABLE
           if [ "$INST" -ne 0 ] || ! grep -q Success $OUT/install.txt; then echo "install_failed - aborting" | tee -a $TABLE; exit 1; fi
           adb shell dumpsys package $PKG </dev/null | grep -E 'versionCode=|versionName=' | sed 's/^ *//' | tee -a $TABLE
+          echo "=== clear any stored app data (stale session files) ===" | tee -a $TABLE
+          echo "pm_clear=[$(adb shell pm clear $PKG </dev/null 2>&1 | tr -d '\r')]" | tee -a $TABLE
+          adb shell rm -rf /data/data/$PKG/shared_prefs </dev/null 2>&1 || true
+          echo "prefs_after_clear=[$(adb shell ls /data/data/$PKG/shared_prefs </dev/null 2>&1 | tr -d '\r')]" | tee -a $TABLE
 
           adb logcat -c </dev/null 2>/dev/null || true
           adb logcat -v threadtime > $OUT/logcat_stream.txt 2>&1 &

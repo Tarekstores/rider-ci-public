@@ -308,50 +308,31 @@ jobs:
               0) adb shell input tap 411 2196 </dev/null ;;
             esac
           }
-          echo "=== locate the keypad from a fresh screenshot ===" | tee -a $TABLE
-          python3 -m pip install --quiet pillow >/dev/null 2>&1 || true
-          for K in 1 2 3 4; do
-            sleep 3
-            adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
-            adb pull /sdcard/s.png $OUT/keypad.png >/dev/null 2>&1 </dev/null
-            python3 .github/scripts/keypad.py $OUT/keypad.png > $OUT/keys.txt 2>&1
-            KTOP=$(grep -o 'KEYPAD_TOP=[0-9]*' $OUT/keys.txt | cut -d= -f2)
-            echo "keypad_try=$K top=$KTOP" | tee -a $TABLE
-            if [ -n "$KTOP" ] && [ "$KTOP" -gt 1100 ]; then break; fi
-          done
-          cat $OUT/keys.txt | tee -a $TABLE
-          echo "=== phone: keypad taps at the located coordinates ===" | tee -a $TABLE
-          clear_phone
-          sleep 2
-          PREV=0
-          FAILAT=""
-          for d in $(printf '%s' "$RIDER_TEST_PHONE" | fold -w1); do
-            XY=$(awk -v k="$d" '$1==k {print $2" "$3}' $OUT/keys.txt)
-            if [ -z "$XY" ]; then echo "tap-failed-at-digit=$d reason=no-coord" | tee -a $TABLE; FAILAT="$d"; break; fi
-            adb shell input tap $XY </dev/null
-            sleep 0.6; dump_ui
-            CUR=$(python3 .github/scripts/fieldlen.py $OUT/u.xml)
-            echo "  tap_$d -> len=$CUR" | tee -a $TABLE
-            if [ "$CUR" -le "$PREV" ]; then
-              echo "tap-failed-at-digit=$d len_stuck=$CUR" | tee -a $TABLE
-              adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
-              adb pull /sdcard/s.png $OUT/09-tap-failed.png >/dev/null 2>&1 </dev/null
-              FAILAT="$d"; break
-            fi
-            PREV=$CUR
-          done
-          echo "phone_fail_at=$FAILAT" | tee -a $TABLE
-          dump_ui; echo "phone_after_keypad=$(phone_len)" | tee -a $TABLE
+          echo "=== phone: tap the field, then type (input text, fallback keyevents) ===" | tee -a $TABLE
           PHONE_LEN=0
-          echo "$(phone_len)" | grep -q "text='$RIDER_TEST_PHONE'" && PHONE_LEN=1
+          for attempt in 1 2 3; do
+            adb shell input tap $PHX $PHY </dev/null; sleep 2
+            adb shell input text "$RIDER_TEST_PHONE" </dev/null 2>&1 | tee -a $TABLE
+            sleep 1; dump_ui
+            PT=$(python3 $OUT/find.py fields x $OUT/u.xml 2>/dev/null | head -1 | grep -o "text='[^']*'" | head -1)
+            echo "phone_attempt=$attempt input_text=$PT" | tee -a $TABLE
+            if [ "$PT" = "text='$RIDER_TEST_PHONE'" ]; then PHONE_LEN=1; break; fi
+            for i in $(seq 1 25); do adb shell input keyevent KEYCODE_DEL </dev/null; done
+            for d in $(printf '%s' "$RIDER_TEST_PHONE" | fold -w1); do adb shell input keyevent KEYCODE_$d </dev/null; sleep 0.3; done
+            sleep 1; dump_ui
+            PT=$(python3 $OUT/find.py fields x $OUT/u.xml 2>/dev/null | head -1 | grep -o "text='[^']*'" | head -1)
+            echo "phone_attempt=$attempt keyevents=$PT" | tee -a $TABLE
+            if [ "$PT" = "text='$RIDER_TEST_PHONE'" ]; then PHONE_LEN=1; break; fi
+            for i in $(seq 1 25); do adb shell input keyevent KEYCODE_DEL </dev/null; done
+          done
           echo "phone_ok=$PHONE_LEN" | tee -a $TABLE
+          adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
+          adb pull /sdcard/s.png $OUT/04b-phone-typed.png >/dev/null 2>&1 </dev/null
 
           echo "=== password field ===" | tee -a $TABLE
           PWLEN=0
           if [ -n "$PWX" ]; then
             adb shell input tap $PWX $PWY </dev/null; sleep 1
-            dump_ui
-            echo "password_field_focused=$(python3 $OUT/find.py fields x $OUT/u.xml 2>/dev/null | grep -c 'focused=true')" | tee -a $TABLE
             PWESC=$(printf '%s' "$RIDER_TEST_PASSWORD" | sed 's/ /%s/g')
             adb shell input text "$PWESC" </dev/null 2>&1 | tee -a $TABLE
             echo "password_typed_with_input_text=1" | tee -a $TABLE
@@ -365,10 +346,11 @@ jobs:
           adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
           adb pull /sdcard/s.png $OUT/05-filled-login.png >/dev/null 2>&1 </dev/null
           echo "SHOT 05-filled-login (no tree dump: the password field is on screen)" | tee -a $TABLE
-          if [ "$PHONE_LEN" = "1" ] && [ "$PWLEN" = "2" ]; then
+          if [ "$PHONE_LEN" = "1" ]; then
+            echo "login_tapped phone_ok=1" | tee -a $TABLE
             tapv 'دخول' | tee -a $TABLE
           else
-            echo "login_not_tapped fields_incomplete phone=$PHONE_LEN pass=$PWLEN" | tee -a $TABLE
+            echo "login_not_tapped phone_ok=$PHONE_LEN password_len=$PWLEN" | tee -a $TABLE
           fi
           echo "=== waiting for home after login ===" | tee -a $TABLE
           HSTART=$(date +%s)

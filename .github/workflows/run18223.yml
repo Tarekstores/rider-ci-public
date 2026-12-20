@@ -368,6 +368,24 @@ jobs:
           done
           echo "home_reached=$HOME after_seconds=$(( $(date +%s) - HSTART ))" | tee -a $TABLE
           sleep 4; cap 06-home-after-login
+
+          echo "=== capsule (open state) ===" | tee -a $TABLE
+          CAP=$(python3 $OUT/find.py text 'الطلبات:' $OUT/u.xml 2>/dev/null)
+          if [ -n "$CAP" ] && [ "$CAP" != "MISS" ]; then
+            echo "capsule_from_dump=$CAP" | tee -a $TABLE
+            adb shell input tap $CAP </dev/null
+            sleep 3
+            adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
+            adb pull /sdcard/s.png $OUT/21-capsule-open.png >/dev/null 2>&1 </dev/null
+            dump_ui
+            python3 $OUT/find.py texts x $OUT/u.xml 2>/dev/null | tee -a $TABLE
+            adb shell input keyevent KEYCODE_BACK </dev/null
+            sleep 2
+            adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
+            adb pull /sdcard/s.png $OUT/21b-after-capsule.png >/dev/null 2>&1 </dev/null
+          else
+            echo "capsule_from_dump=miss" | tee -a $TABLE
+          fi
           echo "=== notifications bell + panel + menu, one recording ===" | tee -a $TABLE
           adb shell screenrecord --time-limit 26 --bit-rate 4000000 /sdcard/notif.mp4 &
           RPID=$!
@@ -383,8 +401,18 @@ jobs:
           fi
           sleep 5
           adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
-          adb pull /sdcard/s.png $OUT/11-notif-panel.png >/dev/null 2>&1 </dev/null
+          adb pull /sdcard/s.png $OUT/22-notifications-open.png >/dev/null 2>&1 </dev/null
           python3 $OUT/find.py texts x $OUT/u.xml 2>/dev/null | head -25 | tee -a $TABLE
+          echo "=== guidance banner (canvas: look at content-desc) ===" | tee -a $TABLE
+          for W in 1 2 3 4 5 6; do
+            dump_ui
+            BAN=$(python3 $OUT/find.py text 'إرشاد الملاحة:' $OUT/u.xml 2>/dev/null)
+            echo "banner_try=$W hit=$BAN" | tee -a $TABLE
+            if [ -n "$BAN" ] && [ "$BAN" != "MISS" ]; then break; fi
+            sleep 5
+          done
+          adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
+          adb pull /sdcard/s.png $OUT/23-banner.png >/dev/null 2>&1 </dev/null
           echo "--- close the panel" | tee -a $TABLE
           if tapv 'إغلاق' || tapv 'تم' || tapv 'فهمت'; then echo "panel_closed=yes" | tee -a $TABLE; else echo "panel_closed=no" | tee -a $TABLE; fi
           sleep 3

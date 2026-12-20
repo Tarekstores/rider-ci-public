@@ -98,7 +98,10 @@ jobs:
           OUT=out
           TABLE=$OUT/capture.txt
           . $OUT/pkg.env
-          [ "$(cat $OUT/ok.txt 2>/dev/null)" = "yes" ] || { echo "ABORT: hash never matched, nothing installed" | tee -a $TABLE; exit 0; }
+          echo "preinstall_check=apk_present" | tee -a $TABLE
+          ls -l rider.apk | tee -a $TABLE
+          sha256sum rider.apk | tee -a $TABLE
+          [ "$(sha256sum rider.apk | cut -d' ' -f1)" = "$APK_SHA" ] || { echo "ABORT: apk hash mismatch" | tee -a $TABLE; exit 1; }
 
           cat > $OUT/find.py <<'PYFIND'
           import sys, xml.etree.ElementTree as ET

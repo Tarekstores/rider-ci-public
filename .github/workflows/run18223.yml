@@ -5,6 +5,11 @@ name: rider-18223-emulator-run
 #   adb emu geo fix 31.2357 30.0444   (longitude first, then latitude)
 on:
   workflow_dispatch:
+    inputs:
+      phone:
+        description: rig test phone number
+        required: false
+        default: "01000000011"
 permissions:
   contents: read
 
@@ -15,7 +20,7 @@ jobs:
     env:
       APK_SHA: 8131bfdcdcaae37ce28150804e616dc744cbbb7804e7a01563aef854c4349b4b
       APK_BYTES: "80357199"
-      RIDER_TEST_PHONE: "01000000011"
+      RIDER_TEST_PHONE: ${{ inputs.phone }}
       RIDER_TEST_PASSWORD: ${{ secrets.RIDER_TEST_PASSWORD }}
 
     steps:

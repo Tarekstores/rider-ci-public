@@ -18,8 +18,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      APK_SHA: b15e3f02be6a2afea5862adc0f71ddbc7a3fa858fa8c0083d4ad66665f4098df
-      APK_BYTES: "80358088"
+      APK_SHA: 7ebccdbbf0d5ace4628a8d3eb713723b2acee49bab0ccb9c9de54a5c0b6815c7
+      APK_BYTES: "80359455"
       RIDER_TEST_PHONE: ${{ inputs.phone }}
       RIDER_TEST_PASSWORD: ${{ secrets.RIDER_TEST_PASSWORD }}
 
@@ -436,6 +436,13 @@ jobs:
             fi
           done < $OUT/rows.txt
           adb shell input keyevent KEYCODE_BACK </dev/null; sleep 2
+
+          echo "=== order card before the capsule ===" | tee -a $TABLE
+          adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
+          adb pull /sdcard/s.png $OUT/19-card-before-capsule.png >/dev/null 2>&1 </dev/null
+          dump_ui
+          python3 $OUT/find.py texts x $OUT/u.xml 2>/dev/null | tee -a $TABLE
+          python3 $OUT/find.py clickables x $OUT/u.xml 2>/dev/null | tee -a $TABLE
 
           echo "=== capsule (open state) ===" | tee -a $TABLE
           CAP=$(python3 $OUT/find.py text 'الطلبات:' $OUT/u.xml 2>/dev/null)

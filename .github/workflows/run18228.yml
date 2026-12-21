@@ -430,9 +430,16 @@ jobs:
           done
           adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
           adb pull /sdcard/s.png $OUT/23-banner.png >/dev/null 2>&1 </dev/null
-          echo "--- close the panel" | tee -a $TABLE
-          if tapv 'إغلاق' || tapv 'تم' || tapv 'فهمت'; then echo "panel_closed=yes" | tee -a $TABLE; else echo "panel_closed=no" | tee -a $TABLE; fi
-          sleep 3
+          echo "--- close the panel: tap the bell again, then the map if it is still open" | tee -a $TABLE
+          adb shell input tap 276 276 </dev/null; sleep 2
+          dump_ui
+          if grep -q 'لا توجد إشعارات' $OUT/u.xml 2>/dev/null; then
+            adb shell input tap 540 1200 </dev/null; sleep 2
+            dump_ui
+          fi
+          echo "panel_closed=$([ "$(grep -c 'لا توجد إشعارات' $OUT/u.xml 2>/dev/null)" = "0" ] && echo yes || echo no)" | tee -a $TABLE
+          echo "capsule_before_demo=$(grep -c 'الطلبات:' $OUT/u.xml 2>/dev/null)" | tee -a $TABLE
+          sleep 2
           adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
           adb pull /sdcard/s.png $OUT/12-after-panel.png >/dev/null 2>&1 </dev/null
           echo "=== demo navigation: long-press the capsule ===" | tee -a $TABLE

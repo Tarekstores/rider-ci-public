@@ -371,7 +371,7 @@ jobs:
           while [ $(( $(date +%s) - HSTART )) -lt 40 ]; do
             adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 </dev/null
             adb pull /sdcard/u.xml $OUT/u.xml >/dev/null 2>&1 </dev/null
-            if grep -qE 'دخول|رئيسية|طلبات|شيفت' $OUT/u.xml 2>/dev/null && ! grep -qE 'سجّل دخولك|تعذّر تنزيل الخريطة' $OUT/u.xml 2>/dev/null; then HOME=yes; break; fi
+            if grep -q 'الطلبات:' $OUT/u.xml 2>/dev/null; then HOME=yes; break; fi
             sleep 10
           done
           echo "home_reached=$HOME after_seconds=$(( $(date +%s) - HSTART ))" | tee -a $TABLE

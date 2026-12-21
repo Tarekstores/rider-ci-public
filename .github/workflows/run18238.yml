@@ -397,46 +397,29 @@ jobs:
           echo "home_after_back=$(grep -c 'الطلبات:' $OUT/u.xml 2>/dev/null)" | tee -a $TABLE
           sleep 1; cap 06-home-after-login
 
-          echo "=== drawer: the orders row alone ===" | tee -a $TABLE
-          adb shell screenrecord --time-limit 330 --bit-rate 4000000 /sdcard/tour.mp4 &
+          adb shell screenrecord --time-limit 360 --bit-rate 4000000 /sdcard/tour.mp4 &
           RPID=$!
-          dump_ui
-          if ! grep -q 'الطلبات:' $OUT/u.xml 2>/dev/null; then
-            adb shell am start -W -n "$PKG/$ACT" </dev/null >/dev/null 2>&1; sleep 7; dump_ui
-          fi
-          DOPEN=0
-          for DA in 1 2 3 4; do
-            adb shell input tap 980 228 </dev/null; sleep 4
-            dump_ui
-            if [ "$(grep -c 'تسجيل الخروج' $OUT/u.xml 2>/dev/null)" != "0" ]; then DOPEN=1; echo "drawer_opened_on_attempt=$DA" | tee -a $TABLE; break; fi
-            echo "drawer_attempt=$DA still_closed home=$(grep -c 'الطلبات:' $OUT/u.xml 2>/dev/null)" | tee -a $TABLE
-            adb shell input keyevent KEYCODE_BACK </dev/null; sleep 2
-          done
-          adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
-          adb pull /sdcard/s.png $OUT/51-drawer-open.png >/dev/null 2>&1 </dev/null
-          echo "drawer_open=$DOPEN" | tee -a $TABLE
-          ORD=$(python3 $OUT/find.py exact 'الطلبات' $OUT/u.xml 2>/dev/null)
-          echo "orders_row=$ORD" | tee -a $TABLE
-          if [ -n "$ORD" ] && [ "$ORD" != "MISS" ]; then
-            adb shell input tap $ORD </dev/null; sleep 6
-            echo "orders_drawer_page_lines=$(grep -a -c 'drawer-page=ORDERS' $OUT/logcat_stream.txt)" | tee -a $TABLE
-            grep -a 'drawer-page' $OUT/logcat_stream.txt | tail -2 | tee -a $TABLE
-            adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
-            adb pull /sdcard/s.png $OUT/52-orders.png >/dev/null 2>&1 </dev/null
-            adb shell input keyevent KEYCODE_BACK </dev/null; sleep 3
-            dump_ui
-            echo "orders_back_home=$(grep -c 'الطلبات:' $OUT/u.xml 2>/dev/null)" | tee -a $TABLE
-          fi
+          open_drawer() {
+            for DA in 1 2 3 4; do
+              adb shell input tap 980 228 </dev/null; sleep 4
+              dump_ui
+              if [ "$(grep -c 'تسجيل الخروج' $OUT/u.xml 2>/dev/null)" != "0" ]; then echo "drawer_opened_on_attempt=$DA" | tee -a $TABLE; return 0; fi
+              echo "drawer_attempt=$DA still_closed" | tee -a $TABLE
+              adb shell input keyevent KEYCODE_BACK </dev/null; sleep 2
+            done
+            return 1
+          }
 
           echo "=== wallet ===" | tee -a $TABLE
-          adb shell am start -W -n "$PKG/$ACT" </dev/null >/dev/null 2>&1; sleep 7
+          adb shell am start -W -n "$PKG/$ACT" </dev/null >/dev/null 2>&1; sleep 8
           dump_ui
-          adb shell input tap 980 228 </dev/null; sleep 4
-          dump_ui
+          open_drawer
+          adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
+          adb pull /sdcard/s.png $OUT/51-drawer-open.png >/dev/null 2>&1 </dev/null
           WAL=$(python3 $OUT/find.py exact 'المحفظة' $OUT/u.xml 2>/dev/null)
           echo "wallet_row=$WAL" | tee -a $TABLE
           if [ -n "$WAL" ] && [ "$WAL" != "MISS" ]; then
-            adb shell input tap $WAL </dev/null; sleep 7
+            adb shell input tap $WAL </dev/null; sleep 8
             adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
             adb pull /sdcard/s.png $OUT/60-wallet.png >/dev/null 2>&1 </dev/null
             dump_ui
@@ -445,7 +428,7 @@ jobs:
             python3 $OUT/find.py alltexts x $OUT/u.xml 2>/dev/null | tee -a $TABLE
             echo "wallet_clickables:" | tee -a $TABLE
             python3 $OUT/find.py clickables x $OUT/u.xml 2>/dev/null | tee -a $TABLE
-            echo "--- tap the first tile, open its sheet ---" | tee -a $TABLE
+            echo "--- first tile -> sheet ---" | tee -a $TABLE
             TILE=$(python3 - "$OUT/wallet.xml" <<'PYTILE'
           import sys, xml.etree.ElementTree as ET
           r = ET.parse(sys.argv[1]).getroot()
@@ -458,60 +441,60 @@ jobs:
                   x1, y1 = [int(v) for v in l.strip('[').split(',')]
                   x2, y2 = [int(v) for v in t2.strip(']').split(',')]
               except Exception: continue
-              t = (n.get('text') or '').strip(); d = (n.get('content-desc') or '').strip()
               if n.get('clickable') != 'true': continue
-              if y1 < 300 or y2 > 2200: continue
-              cands.append((y1, (x1+x2)//2, (y1+y2)//2, t or d))
-          for y, cx, cy, lab in sorted(cands)[:1]:
-              print("%d %d" % (cx, cy))
+              if y1 < 330 or y2 > 2100: continue
+              cands.append((y1, (x1 + x2) // 2, (y1 + y2) // 2))
+          cands.sort()
+          if cands:
+              print("%d %d" % (cands[0][1], cands[0][2]))
           PYTILE
             )
             echo "wallet_first_tile=$TILE" | tee -a $TABLE
             if [ -n "$TILE" ]; then
-              adb shell input tap $TILE </dev/null; sleep 6
+              adb shell input tap $TILE </dev/null; sleep 7
               adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
               adb pull /sdcard/s.png $OUT/61-wallet-sheet.png >/dev/null 2>&1 </dev/null
               dump_ui
-              python3 $OUT/find.py alltexts x $OUT/u.xml 2>/dev/null | head -14 | tee -a $TABLE
+              echo "wallet_sheet_texts:" | tee -a $TABLE
+              python3 $OUT/find.py alltexts x $OUT/u.xml 2>/dev/null | head -18 | tee -a $TABLE
               adb shell input keyevent KEYCODE_BACK </dev/null; sleep 4
               dump_ui
-              echo "wallet_tile_sheet_close_lines=$(grep -a -c 'wallet-tile-sheet' $OUT/logcat_stream.txt)" | tee -a $TABLE
-              grep -a 'wallet-tile-sheet' $OUT/logcat_stream.txt | tail -2 | tee -a $TABLE
+              echo "wallet_tile_sheet_lines=$(grep -a -c 'wallet-tile-sheet' $OUT/logcat_stream.txt)" | tee -a $TABLE
+              grep -a 'wallet-tile-sheet' $OUT/logcat_stream.txt | tail -3 | tee -a $TABLE
               echo "wallet_after_sheet=$(grep -c 'المحفظة' $OUT/u.xml 2>/dev/null)" | tee -a $TABLE
               adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
               adb pull /sdcard/s.png $OUT/62-wallet-after-sheet.png >/dev/null 2>&1 </dev/null
             fi
-            echo "--- periods: yesterday, this week ---" | tee -a $TABLE
+            echo "--- periods ---" | tee -a $TABLE
             YD=$(python3 $OUT/find.py exact 'أمس' $OUT/u.xml 2>/dev/null)
             echo "period_yesterday=$YD" | tee -a $TABLE
             if [ -n "$YD" ] && [ "$YD" != "MISS" ]; then
-              adb shell input tap $YD </dev/null; sleep 4
+              adb shell input tap $YD </dev/null; sleep 5
               adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
               adb pull /sdcard/s.png $OUT/63-wallet-yesterday.png >/dev/null 2>&1 </dev/null
               dump_ui
-              python3 $OUT/find.py alltexts x $OUT/u.xml 2>/dev/null | head -14 | tee -a $TABLE
+              python3 $OUT/find.py alltexts x $OUT/u.xml 2>/dev/null | head -18 | tee -a $TABLE
             fi
             WK=$(python3 $OUT/find.py exact 'هذا الأسبوع' $OUT/u.xml 2>/dev/null)
             echo "period_week=$WK" | tee -a $TABLE
             if [ -n "$WK" ] && [ "$WK" != "MISS" ]; then
-              adb shell input tap $WK </dev/null; sleep 4
+              adb shell input tap $WK </dev/null; sleep 5
               adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
               adb pull /sdcard/s.png $OUT/64-wallet-week.png >/dev/null 2>&1 </dev/null
               dump_ui
-              python3 $OUT/find.py alltexts x $OUT/u.xml 2>/dev/null | head -14 | tee -a $TABLE
+              python3 $OUT/find.py alltexts x $OUT/u.xml 2>/dev/null | head -18 | tee -a $TABLE
             fi
-            grep -aE 'wallet-|period' $OUT/logcat_stream.txt | tail -8 | tee -a $TABLE
+            grep -aE 'wallet|period' $OUT/logcat_stream.txt | tail -8 | tee -a $TABLE
           fi
 
-          echo "=== account page ===" | tee -a $TABLE
-          adb shell am start -W -n "$PKG/$ACT" </dev/null >/dev/null 2>&1; sleep 7
+          echo "=== account ===" | tee -a $TABLE
+          adb shell am start -W -n "$PKG/$ACT" </dev/null >/dev/null 2>&1; sleep 8
           dump_ui
-          adb shell input tap 980 228 </dev/null; sleep 4
-          dump_ui
+          open_drawer
           ACC=$(python3 $OUT/find.py exact 'حسابي' $OUT/u.xml 2>/dev/null)
           echo "account_row=$ACC" | tee -a $TABLE
           if [ -n "$ACC" ] && [ "$ACC" != "MISS" ]; then
-            adb shell input tap $ACC </dev/null; sleep 7
+            adb shell input tap $ACC </dev/null; sleep 8
             adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
             adb pull /sdcard/s.png $OUT/70-account.png >/dev/null 2>&1 </dev/null
             dump_ui
@@ -521,30 +504,33 @@ jobs:
             echo "account_back_home=$(grep -c 'الطلبات:' $OUT/u.xml 2>/dev/null)" | tee -a $TABLE
           fi
 
-          echo "=== demo order card: long-press the capsule ===" | tee -a $TABLE
-          adb shell am start -W -n "$PKG/$ACT" </dev/null >/dev/null 2>&1; sleep 7
+          echo "=== demo order card ===" | tee -a $TABLE
+          adb shell am start -W -n "$PKG/$ACT" </dev/null >/dev/null 2>&1; sleep 8
           dump_ui
-          if ! grep -q 'الطلبات:' $OUT/u.xml 2>/dev/null; then
-            echo "not_home_before_card relaunch" | tee -a $TABLE
-            adb shell am start -W -n "$PKG/$ACT" </dev/null >/dev/null 2>&1; sleep 7; dump_ui
-          fi
-          CAP=$(python3 $OUT/find.py exact 'الطلبات: 0 من 0 — افتح قائمة الطلبات' $OUT/u.xml 2>/dev/null)
-          if [ -z "$CAP" ] || [ "$CAP" = "MISS" ]; then CAP=$(python3 $OUT/find.py text 'الطلبات:' $OUT/u.xml 2>/dev/null); fi
+          CAP=$(python3 $OUT/find.py text 'الطلبات:' $OUT/u.xml 2>/dev/null)
           echo "capsule_from_dump=$CAP" | tee -a $TABLE
           if [ -n "$CAP" ] && [ "$CAP" != "MISS" ]; then
-            adb shell input swipe $CAP $CAP 1500 </dev/null
-            sleep 10
+            adb shell input swipe $CAP $CAP 2500 </dev/null; sleep 9
+            dump_ui
+            CARDTXT=$(grep -c 'عميل' $OUT/u.xml 2>/dev/null)
+            echo "card_after_longpress=$CARDTXT" | tee -a $TABLE
+            if [ "$CARDTXT" = "0" ]; then
+              echo "--- no card: open the capsule, then long-press it again ---" | tee -a $TABLE
+              adb shell input tap $CAP </dev/null; sleep 4
+              dump_ui
+              CAP2=$(python3 $OUT/find.py text 'الطلبات:' $OUT/u.xml 2>/dev/null)
+              echo "capsule_after_open=$CAP2" | tee -a $TABLE
+              adb shell input swipe $CAP2 $CAP2 2500 </dev/null; sleep 9
+              dump_ui
+              echo "card_after_second_longpress=$(grep -c 'عميل' $OUT/u.xml 2>/dev/null)" | tee -a $TABLE
+            fi
             adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
             adb pull /sdcard/s.png $OUT/80-card.png >/dev/null 2>&1 </dev/null
-            dump_ui
             echo "card_texts:" | tee -a $TABLE
             python3 $OUT/find.py alltexts x $OUT/u.xml 2>/dev/null | tee -a $TABLE
             echo "card_clickables:" | tee -a $TABLE
             python3 $OUT/find.py clickables x $OUT/u.xml 2>/dev/null | tee -a $TABLE
-            WA=$(python3 $OUT/find.py exact 'واتساب' $OUT/u.xml 2>/dev/null)
-            echo "whatsapp_btn_label=$WA" | tee -a $TABLE
-            if [ -z "$WA" ] || [ "$WA" = "MISS" ]; then
-              WA=$(python3 - "$OUT/u.xml" <<'PYBTN'
+            WA=$(python3 - "$OUT/u.xml" <<'PYBTN'
           import sys, xml.etree.ElementTree as ET
           r = ET.parse(sys.argv[1]).getroot()
           cands = []
@@ -557,27 +543,16 @@ jobs:
                   x2, y2 = [int(v) for v in t2.strip(']').split(',')]
               except Exception: continue
               if n.get('clickable') != 'true': continue
-              if y1 < 380 or y2 > 600 or x2 > 420: continue
+              if y1 < 380 or y2 > 620 or x2 > 420: continue
               cands.append(((x1 + x2) // 2, (y1 + y2) // 2))
           cands.sort()
-          if len(cands) >= 3:
-              print("%d %d" % cands[1])
-          else:
-              print("MISS")
+          print("%d %d" % cands[1] if len(cands) >= 3 else "MISS")
           PYBTN
-              )
-              echo "whatsapp_btn=icon_middle $WA" | tee -a $TABLE
-            else
-              echo "whatsapp_btn=$WA" | tee -a $TABLE
-            fi
-            for LBL in 'اتصال' 'واتساب' 'على الخريطة' 'الخريطة' 'العميل'; do
-              echo "card_label[$LBL]=$(python3 $OUT/find.py exact "$LBL" $OUT/u.xml 2>/dev/null)" | tee -a $TABLE
-            done
-            adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
-            adb pull /sdcard/s.png $OUT/81-card-rows.png >/dev/null 2>&1 </dev/null
+            )
+            echo "whatsapp_btn=$WA" | tee -a $TABLE
             if [ -n "$WA" ] && [ "$WA" != "MISS" ]; then
               echo "--- one whatsapp tap ---" | tee -a $TABLE
-              adb shell input tap $WA </dev/null; sleep 6
+              adb shell input tap $WA </dev/null; sleep 7
               echo "peek_whatsapp_lines=$(grep -a -c 'peek-whatsapp' $OUT/logcat_stream.txt)" | tee -a $TABLE
               grep -aE 'peek-whatsapp|order-whatsapp' $OUT/logcat_stream.txt | tail -3 | tee -a $TABLE
               adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
@@ -590,37 +565,16 @@ jobs:
               grep -a 'peek-close' $OUT/logcat_stream.txt | tail -2 | tee -a $TABLE
               echo "back_after_whatsapp=$(grep -c 'الطلبات:' $OUT/u.xml 2>/dev/null)" | tee -a $TABLE
             fi
-          else
-            echo "capsule_from_dump=miss" | tee -a $TABLE
           fi
 
           echo "=== the bell panel ===" | tee -a $TABLE
-          adb shell am start -W -n "$PKG/$ACT" </dev/null >/dev/null 2>&1; sleep 7
+          adb shell am start -W -n "$PKG/$ACT" </dev/null >/dev/null 2>&1; sleep 8
           dump_ui
-          BELL=$(python3 $OUT/find.py exact 'إشعارات' $OUT/u.xml 2>/dev/null)
-          if [ -z "$BELL" ] || [ "$BELL" = "MISS" ]; then BELL=$(python3 $OUT/find.py text 'اشعارات' $OUT/u.xml 2>/dev/null); fi
-          if [ -n "$BELL" ] && [ "$BELL" != "MISS" ]; then
-            echo "bell_from_dump=$BELL" | tee -a $TABLE
-            adb shell input tap $BELL </dev/null
-          else
-            echo "bell_from_dump=miss tap_237_163" | tee -a $TABLE
-            adb shell input tap 237 163 </dev/null
-          fi
-          sleep 5
+          adb shell input tap 237 163 </dev/null; sleep 5
           adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
           adb pull /sdcard/s.png $OUT/90-bell-panel.png >/dev/null 2>&1 </dev/null
           dump_ui
-          python3 $OUT/find.py alltexts x $OUT/u.xml 2>/dev/null | head -10 | tee -a $TABLE
           echo "bell_panel_open=$(grep -c 'لا توجد إشعارات' $OUT/u.xml 2>/dev/null)" | tee -a $TABLE
-          if [ "$(grep -c 'لا توجد إشعارات' $OUT/u.xml 2>/dev/null)" = "0" ]; then
-            echo "bell_try2 tap_276_276" | tee -a $TABLE
-            adb shell input tap 276 276 </dev/null; sleep 5
-            adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
-            adb pull /sdcard/s.png $OUT/91-bell-panel-2.png >/dev/null 2>&1 </dev/null
-            dump_ui
-            python3 $OUT/find.py alltexts x $OUT/u.xml 2>/dev/null | head -10 | tee -a $TABLE
-            echo "bell_panel_open_2=$(grep -c 'لا توجد إشعارات' $OUT/u.xml 2>/dev/null)" | tee -a $TABLE
-          fi
           adb shell input keyevent KEYCODE_BACK </dev/null; sleep 3
           dump_ui
           echo "bell_back_home=$(grep -c 'الطلبات:' $OUT/u.xml 2>/dev/null)" | tee -a $TABLE

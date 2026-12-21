@@ -389,8 +389,12 @@ jobs:
           echo "=== drawer tour ===" | tee -a $TABLE
           adb shell screenrecord --time-limit 40 --bit-rate 4000000 /sdcard/notif.mp4 &
           RPID=$!
-          adb shell input tap 997 107 </dev/null; sleep 4
+          adb shell input tap 984 148 </dev/null; sleep 4
+          adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
+          adb pull /sdcard/s.png $OUT/51-drawer-open.png >/dev/null 2>&1 </dev/null
           dump_ui
+          echo "drawer_texts:" | tee -a $TABLE
+          python3 $OUT/find.py texts x $OUT/u.xml 2>/dev/null | tee -a $TABLE
           python3 $OUT/find.py clickables x $OUT/u.xml 2>/dev/null | tee -a $TABLE
           python3 - "$OUT/u.xml" > $OUT/rows.txt <<'PYROWS'
           import re, sys, xml.etree.ElementTree as ET
@@ -428,10 +432,10 @@ jobs:
             if ! grep -q 'الطلبات:' $OUT/u.xml 2>/dev/null; then
               echo "row_$ROWN did_not_return_home relaunch" | tee -a $TABLE
               adb shell am start -W -n "$PKG/$ACT" </dev/null >/dev/null 2>&1; sleep 8
-              adb shell input tap 997 107 </dev/null; sleep 3
+              adb shell input tap 984 148 </dev/null; sleep 3
               dump_ui
             else
-              adb shell input tap 997 107 </dev/null; sleep 3
+              adb shell input tap 984 148 </dev/null; sleep 3
               dump_ui
             fi
           done < $OUT/rows.txt

@@ -211,6 +211,10 @@ jobs:
           echo "pm_clear=[$(adb shell pm clear $PKG </dev/null 2>&1 | tr -d '\r')]" | tee -a $TABLE
           adb shell rm -rf /data/data/$PKG/shared_prefs </dev/null 2>&1 || true
           echo "prefs_after_clear=[$(adb shell ls /data/data/$PKG/shared_prefs </dev/null 2>&1 | tr -d '\r')]" | tee -a $TABLE
+          for P in android.permission.ACCESS_FINE_LOCATION android.permission.ACCESS_COARSE_LOCATION android.permission.POST_NOTIFICATIONS android.permission.READ_PHONE_STATE android.permission.READ_EXTERNAL_STORAGE android.permission.WRITE_EXTERNAL_STORAGE; do
+            echo "grant $P=[$(adb shell pm grant $PKG $P </dev/null 2>&1 | tr -d '\r')]" | tee -a $TABLE
+          done
+          adb shell appops set $PKG android:mock_location allow </dev/null 2>&1 | tee -a $TABLE
 
           adb logcat -c </dev/null 2>/dev/null || true
           adb logcat -v threadtime > $OUT/logcat_stream.txt 2>&1 &

@@ -375,7 +375,10 @@ jobs:
             sleep 10
           done
           echo "home_reached=$HOME after_seconds=$(( $(date +%s) - HSTART ))" | tee -a $TABLE
-          sleep 4; cap 06-home-after-login
+          adb shell input keyevent KEYCODE_BACK </dev/null; sleep 1
+          adb shell input keyevent KEYCODE_BACK </dev/null; sleep 2
+          echo "keyboard_hidden=$(adb shell dumpsys input_method </dev/null 2>/dev/null | grep -c 'mInputShown=true')" | tee -a $TABLE
+          sleep 2; cap 06-home-after-login
 
           echo "=== capsule (open state) ===" | tee -a $TABLE
           CAP=$(python3 $OUT/find.py text 'الطلبات:' $OUT/u.xml 2>/dev/null)

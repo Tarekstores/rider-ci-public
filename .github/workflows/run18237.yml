@@ -124,6 +124,11 @@ jobs:
               except Exception: continue
               rows.append({'t': t, 'd': d, 'x1': x1, 'y1': y1, 'x2': x2, 'y2': y2,
                            'cx': (x1+x2)//2, 'cy': (y1+y2)//2, 'foc': n.get('focused'), 'cl': n.get('clickable'), 'cls': n.get('class') or '', 'res': n.get('resource-id')})
+          if mode == 'exact':
+              for r0 in rows:
+                  if r0['t'] == val or r0['d'] == val:
+                      print("%d %d" % (r0['cx'], r0['cy'])); sys.exit(0)
+              print("MISS"); sys.exit(0)
           if mode == 'text':
               for r0 in rows:
                   if r0['t'] == val or r0['d'] == val: print("%d %d" % (r0['cx'], r0['cy'])); sys.exit(0)
@@ -440,7 +445,7 @@ jobs:
               fi
               adb shell input tap 980 228 </dev/null; sleep 3; dump_ui
             fi
-            XY=$(python3 $OUT/find.py text "$RNAME" $OUT/u.xml 2>/dev/null)
+            XY=$(python3 $OUT/find.py exact "$RNAME" $OUT/u.xml 2>/dev/null)
             if [ -z "$XY" ] || [ "$XY" = "MISS" ]; then
               echo "row_$ROWN name=$RNAME not_in_drawer" | tee -a $TABLE
               continue
@@ -511,8 +516,28 @@ jobs:
           else
             echo "mytasks_row=MISS" | tee -a $TABLE
           fi
+          echo "--- leave the my-tasks page and prove we are home ---" | tee -a $TABLE
+          adb shell input keyevent KEYCODE_BACK </dev/null; sleep 3
+          dump_ui
+          if grep -q 'تحديث مهامي' $OUT/u.xml 2>/dev/null; then
+            echo "mytasks_still_open tap_back_button" | tee -a $TABLE
+            BK=$(python3 $OUT/find.py exact 'رجوع' $OUT/u.xml 2>/dev/null)
+            echo "mytasks_back_btn=$BK" | tee -a $TABLE
+            if [ -n "$BK" ] && [ "$BK" != "MISS" ]; then adb shell input tap $BK </dev/null; sleep 3; dump_ui; fi
+          fi
+          if grep -q 'تحديث مهامي' $OUT/u.xml 2>/dev/null; then
+            echo "mytasks_still_open relaunch" | tee -a $TABLE
+            adb shell am start -W -n "$PKG/$ACT" </dev/null >/dev/null 2>&1; sleep 7; dump_ui
+          fi
+          echo "home_before_card=$(grep -c 'الطلبات:' $OUT/u.xml 2>/dev/null)" | tee -a $TABLE
+          echo "assignments_close_lines=$(grep -a -c 'assignments-close' $OUT/logcat_stream.txt)" | tee -a $TABLE
+          grep -a 'assignments-close' $OUT/logcat_stream.txt | tail -2 | tee -a $TABLE
           echo "=== demo order card: long-press the capsule ===" | tee -a $TABLE
           dump_ui
+          if ! grep -q 'الطلبات:' $OUT/u.xml 2>/dev/null; then
+            echo "not_home_before_card relaunch" | tee -a $TABLE
+            adb shell am start -W -n "$PKG/$ACT" </dev/null >/dev/null 2>&1; sleep 7; dump_ui
+          fi
           CAP=$(python3 $OUT/find.py text 'الطلبات:' $OUT/u.xml 2>/dev/null)
           echo "capsule_from_dump=$CAP" | tee -a $TABLE
           if [ -n "$CAP" ] && [ "$CAP" != "MISS" ]; then
@@ -566,6 +591,12 @@ jobs:
           else
             echo "bell_from_dump=miss tap_237_163" | tee -a $TABLE
             adb shell input tap 237 163 </dev/null
+            sleep 5
+            dump_ui
+            if ! grep -q 'لا توجد إشعارات' $OUT/u.xml 2>/dev/null; then
+              echo "bell_try2 tap_276_276" | tee -a $TABLE
+              adb shell input tap 276 276 </dev/null
+            fi
           fi
           sleep 5
           adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1

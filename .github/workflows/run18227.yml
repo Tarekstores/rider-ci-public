@@ -403,26 +403,6 @@ jobs:
           else
             echo "capsule_from_dump=miss" | tee -a $TABLE
           fi
-          echo "=== demo navigation: long-press the capsule ===" | tee -a $TABLE
-          dump_ui
-          CAP2=$(python3 $OUT/find.py text 'الطلبات:' $OUT/u.xml 2>/dev/null)
-          if [ -n "$CAP2" ] && [ "$CAP2" != "MISS" ]; then
-            echo "demo_capsule_at=$CAP2" | tee -a $TABLE
-            adb shell input swipe $CAP2 $CAP2 1300 </dev/null
-            sleep 7
-            adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
-            adb pull /sdcard/s.png $OUT/40-demo-nav.png >/dev/null 2>&1 </dev/null
-            dump_ui
-            python3 $OUT/find.py texts x $OUT/u.xml 2>/dev/null | tee -a $TABLE
-            DEMOTXT=$(grep -o 'ثم\|متر\|كم\|دقيقة\|انعطف\|وجهة' $OUT/u.xml 2>/dev/null | head -1)
-            echo "demo-nav started=$([ -n "$DEMOTXT" ] && echo yes || echo no) marker=$DEMOTXT" | tee -a $TABLE
-            sleep 3
-            adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
-            adb pull /sdcard/s.png $OUT/41-demo-nav-2.png >/dev/null 2>&1 </dev/null
-          else
-            echo "demo_capsule_at=miss" | tee -a $TABLE
-          fi
-
           echo "=== notifications bell + panel + menu, one recording ===" | tee -a $TABLE
           adb shell screenrecord --time-limit 26 --bit-rate 4000000 /sdcard/notif.mp4 &
           RPID=$!
@@ -455,6 +435,41 @@ jobs:
           sleep 3
           adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
           adb pull /sdcard/s.png $OUT/12-after-panel.png >/dev/null 2>&1 </dev/null
+          echo "=== demo navigation: long-press the capsule ===" | tee -a $TABLE
+          dump_ui
+          CAP2=$(python3 $OUT/find.py text 'الطلبات:' $OUT/u.xml 2>/dev/null)
+          if [ -n "$CAP2" ] && [ "$CAP2" != "MISS" ]; then
+            echo "demo_capsule_at=$CAP2" | tee -a $TABLE
+            adb shell input swipe $CAP2 $CAP2 1300 </dev/null
+            sleep 7
+            adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
+            adb pull /sdcard/s.png $OUT/40-demo-nav.png >/dev/null 2>&1 </dev/null
+            dump_ui
+            python3 $OUT/find.py texts x $OUT/u.xml 2>/dev/null | tee -a $TABLE
+            DEMOTXT=$(grep -o 'ثم\|متر\|كم\|دقيقة\|انعطف\|وجهة' $OUT/u.xml 2>/dev/null | head -1)
+            echo "demo-nav started=$([ -n "$DEMOTXT" ] && echo yes || echo no) marker=$DEMOTXT" | tee -a $TABLE
+            sleep 3
+            adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
+            adb pull /sdcard/s.png $OUT/41-demo-nav-2.png >/dev/null 2>&1 </dev/null
+            echo "--- mute button" | tee -a $TABLE
+            adb shell input tap 104 1506 </dev/null
+            sleep 2
+            adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
+            adb pull /sdcard/s.png $OUT/42-nav-muted.png >/dev/null 2>&1 </dev/null
+            dump_ui
+            python3 $OUT/find.py clickables x $OUT/u.xml 2>/dev/null | head -20 | tee -a $TABLE
+            OV=$(python3 $OUT/find.py text 'نظرة عامة' $OUT/u.xml 2>/dev/null)
+            echo "overview_btn=$OV" | tee -a $TABLE
+            if [ -n "$OV" ] && [ "$OV" != "MISS" ]; then
+              adb shell input tap $OV </dev/null; sleep 3
+              adb shell screencap -p /sdcard/s.png </dev/null >/dev/null 2>&1
+              adb pull /sdcard/s.png $OUT/43-nav-overview.png >/dev/null 2>&1 </dev/null
+            fi
+          else
+            echo "demo_capsule_at=miss" | tee -a $TABLE
+          fi
+
+
           echo "--- open the menu" | tee -a $TABLE
           if tapv 'المزيد'; then echo "menu_tapped=yes" | tee -a $TABLE; else echo "menu_tapped=no" | tee -a $TABLE; fi
           sleep 4

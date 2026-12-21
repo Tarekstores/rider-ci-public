@@ -397,8 +397,23 @@ jobs:
           echo "home_after_back=$(grep -c 'الطلبات:' $OUT/u.xml 2>/dev/null)" | tee -a $TABLE
           sleep 1; cap 06-home-after-login
 
-          echo "=== probe: does one tap open the capsule on this build? ===" | tee -a $TABLE
+          echo "=== clear any system dialog on the home screen ===" | tee -a $TABLE
           adb shell am start -W -n "$PKG/$ACT" </dev/null >/dev/null 2>&1; sleep 9
+          for DA in 1 2 3; do
+            dump_ui
+            if grep -q 'التثبيت غير مسموح' $OUT/u.xml 2>/dev/null; then
+              echo "system_dialog_present attempt=$DA - pressing BACK" | tee -a $TABLE
+              python3 $OUT/find.py alltexts x $OUT/u.xml 2>/dev/null | head -6 | tee -a $TABLE
+              adb shell input keyevent KEYCODE_BACK </dev/null; sleep 3
+            else
+              echo "system_dialog_present=no attempt=$DA" | tee -a $TABLE
+              break
+            fi
+          done
+          dump_ui
+          echo "system_dialog_after_clear=$(grep -c 'التثبيت غير مسموح' $OUT/u.xml 2>/dev/null)" | tee -a $TABLE
+
+          echo "=== probe: does one tap open the capsule on this build? ===" | tee -a $TABLE
           dump_ui
           CAP=$(python3 $OUT/find.py text 'الطلبات:' $OUT/u.xml 2>/dev/null)
           echo "capsule_from_dump=$CAP" | tee -a $TABLE
@@ -415,6 +430,12 @@ jobs:
           echo "=== the recording: home, one tap opens, list, one tap closes ===" | tee -a $TABLE
           adb shell am start -W -n "$PKG/$ACT" </dev/null >/dev/null 2>&1; sleep 8
           dump_ui
+          if grep -q 'التثبيت غير مسموح' $OUT/u.xml 2>/dev/null; then
+            echo "system_dialog_back_before_recording" | tee -a $TABLE
+            adb shell input keyevent KEYCODE_BACK </dev/null; sleep 3
+            dump_ui
+          fi
+          echo "dialog_before_recording=$(grep -c 'التثبيت غير مسموح' $OUT/u.xml 2>/dev/null)" | tee -a $TABLE
           CAP=$(python3 $OUT/find.py text 'الطلبات:' $OUT/u.xml 2>/dev/null)
           adb shell rm -f /sdcard/tour.mp4 </dev/null 2>&1 || true
           adb shell screenrecord --time-limit 18 --bit-rate 12000000 /sdcard/tour.mp4 &
